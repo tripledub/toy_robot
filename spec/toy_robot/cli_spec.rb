@@ -47,16 +47,33 @@ RSpec.describe ToyRobot::CLI do
         allow(dispatcher).to receive(:run)
       end
 
-      #TODO refactor brittle test here
       it 'starts the REPL and accepts commands' do
-        allow_any_instance_of(Object).to receive(:gets).and_return("MOVE\n", "EXIT\n")
+        allow($stdin).to receive(:gets).and_return("MOVE\n", "EXIT\n")
 
         expect(dispatcher).to receive(:run).with(commands: [[:move, []]])
         expect { described_class.run }.to output(/ToyRobot REPL started/).to_stdout
       end
+
+      it 'exits cleanly when input ends without EXIT' do
+        allow($stdin).to receive(:gets).and_return("MOVE\n", nil)
+
+        expect(dispatcher).to receive(:run).with(commands: [[:move, []]])
+        expect { described_class.run }.to output(/ToyRobot REPL started.*> \n\z/m).to_stdout
+      end
     end
 
-    #TODO refactor brittle test here
+    context 'when run with an unexpected argument' do
+      before do
+        stub_const('ARGV', ['commands.txt'])
+      end
+
+      it 'aborts with a hint to use --file' do
+        expect { described_class.run }
+          .to output(/Unexpected argument\(s\): commands.txt. Did you mean --file\?/).to_stderr
+          .and raise_error(SystemExit)
+      end
+    end
+
     context 'when user enters an invalid command in REPL' do
       before do
         stub_const('ARGV', [])
@@ -66,7 +83,7 @@ RSpec.describe ToyRobot::CLI do
       end
 
       it 'prints an error for invalid command and continues' do
-        allow_any_instance_of(Object).to receive(:gets).and_return("INVALID\n", "MOVE\n", "EXIT\n")
+        allow($stdin).to receive(:gets).and_return("INVALID\n", "MOVE\n", "EXIT\n")
 
         expect { described_class.run }
           .to output(/Invalid command: bad input/).to_stdout

@@ -9,6 +9,8 @@ module ToyRobot
   class CLI
     def self.run
       options = parse_options
+      abort "Unexpected argument(s): #{ARGV.join(' ')}. Did you mean --file?" unless ARGV.empty?
+
       dispatcher = ToyRobot::Dispatcher.new
 
       if options[:file]
@@ -47,8 +49,9 @@ module ToyRobot
       puts "ToyRobot REPL started. Type commands or 'EXIT' to quit."
       loop do
         print '> '
-        input = gets.chomp
-        break if input.upcase == 'EXIT'
+        input = $stdin.gets&.chomp
+        puts if input.nil?
+        break if input.nil? || input.upcase == 'EXIT'
 
         command = dispatcher.parser.parse(command: input)
         if command.first == :invalid
