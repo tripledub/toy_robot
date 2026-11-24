@@ -7,6 +7,8 @@ require_relative '../toy_robot'
 module ToyRobot
   # CLI for the Toy Robot Simulator
   class CLI
+    BANNER = 'Usage: toy_robot_simulator [options]'
+
     def self.run
       options = parse_options
       abort "Unexpected argument(s): #{ARGV.join(' ')}. Did you mean --file?" unless ARGV.empty?
@@ -24,7 +26,7 @@ module ToyRobot
     def self.parse_options
       options = {}
       OptionParser.new do |opts|
-        opts.banner = 'Usage: toy_robot_simulator [options]'
+        opts.banner = BANNER
 
         opts.on('-f', '--file FILE', 'Run commands from a file') do |file|
           options[:file] = file
@@ -36,12 +38,16 @@ module ToyRobot
         end
       end.parse!
       options
+    rescue OptionParser::ParseError => e
+      abort "#{e.message}\n#{BANNER}"
     end
     # rubocop:enable Metrics/MethodLength
 
     def self.run_file_mode(file_path, dispatcher)
       commands = dispatcher.read_commands_from_file(file_path: file_path)
       dispatcher.run(commands: commands)
+    rescue SystemCallError => e
+      abort "Cannot read command file '#{file_path}': #{e.class.new.message}"
     end
 
     # rubocop:disable Metrics/MethodLength

@@ -30,6 +30,43 @@ RSpec.describe ToyRobot::CLI do
       end
     end
 
+    context 'when the command file cannot be read' do
+      before do
+        allow(dispatcher).to receive(:read_commands_from_file).and_raise(Errno::ENOENT, 'rb_sysopen - nope.txt')
+        stub_const('ARGV', ['--file', 'nope.txt'])
+      end
+
+      it 'aborts with a readable error' do
+        expect { described_class.run }
+          .to output(/\ACannot read command file 'nope.txt': No such file or directory\n\z/).to_stderr
+          .and raise_error(SystemExit)
+      end
+    end
+
+    context 'when run with an unknown option' do
+      before do
+        stub_const('ARGV', ['--verbose'])
+      end
+
+      it 'aborts with the error and usage' do
+        expect { described_class.run }
+          .to output(/\Ainvalid option: --verbose\nUsage: toy_robot_simulator/).to_stderr
+          .and raise_error(SystemExit)
+      end
+    end
+
+    context 'when --file is given without a path' do
+      before do
+        stub_const('ARGV', ['--file'])
+      end
+
+      it 'aborts with the error and usage' do
+        expect { described_class.run }
+          .to output(/\Amissing argument: --file\nUsage: toy_robot_simulator/).to_stderr
+          .and raise_error(SystemExit)
+      end
+    end
+
     context 'when run with --help' do
       before do
         stub_const('ARGV', ['--help'])
