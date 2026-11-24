@@ -2,6 +2,67 @@
 
 The Toy Robot Simulator is a command-line application that simulates a toy robot moving on a 5x5 tabletop grid. The robot can be placed, moved, rotated, and asked to report its position, all while respecting the table's boundaries.
 
+## Architecture
+
+The following sequence diagram illustrates how commands flow through the system:
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant CLI
+    participant Dispatcher
+    participant Command
+    participant Runner
+    participant Robot
+    participant Tabletop
+
+    User->>CLI: ./toy_robot_simulator [--file FILE]
+    CLI->>CLI: parse_options()
+    CLI->>Dispatcher: new()
+    Dispatcher->>Runner: new()
+    Runner->>Robot: new()
+    Runner->>Tabletop: new()
+
+    alt File mode
+        CLI->>Dispatcher: read_commands_from_file(file_path:)
+        loop Each line
+            Dispatcher->>Command: parse(command:)
+            Command-->>Dispatcher: [:place, 0, 0, "NORTH"]
+        end
+        CLI->>Dispatcher: run(commands:)
+    else REPL mode
+        loop Until EXIT
+            User->>CLI: "PLACE 0,0,NORTH"
+            CLI->>Command: parse(command:) via dispatcher.parser
+            Command-->>CLI: [:place, 0, 0, "NORTH"]
+            alt Invalid command
+                CLI-->>User: "Invalid command: ..."
+            else Valid command
+                CLI->>Dispatcher: run(commands: [command])
+            end
+        end
+    end
+
+    Note over Dispatcher,Tabletop: Each parsed command is executed against the Runner
+
+    Dispatcher->>Runner: place(east: 0, north: 0, facing: "NORTH")
+    Runner->>Tabletop: valid_position?(east: 0, north: 0)
+    Tabletop-->>Runner: true
+    Runner->>Robot: orientation(east: 0, north: 0, facing: "NORTH")
+
+    Dispatcher->>Runner: move()
+    Runner->>Robot: next_position()
+    Robot-->>Runner: {east: 0, north: 1}
+    Runner->>Tabletop: valid_position?(east: 0, north: 1)
+    Tabletop-->>Runner: true
+    Runner->>Robot: move()
+
+    Dispatcher->>Runner: report()
+    Runner->>Robot: report()
+    Robot-->>Runner: {east: 0, north: 1, facing: "NORTH"}
+    Runner-->>User: puts "Robot is at (0, 1) facing NORTH"
+```
+
 ## Requirements
 
 - Ruby 3.0+
