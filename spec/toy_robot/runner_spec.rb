@@ -131,88 +131,31 @@ RSpec.describe ToyRobot::Runner do
   end
 
   describe 'boundary constraints' do
-    before do
-      allow(tabletop).to receive(:valid_position?).and_return(true)
-      allow(robot_instance).to receive_messages(
-        orientation: nil,
-        move: nil,
-        report: orientation,
-        next_position: position,
-        placed?: true
-      )
+    {
+      'northern' => [{ east: 0, north: 4, facing: 'NORTH' }, { east: 0, north: 5 }],
+      'eastern' => [{ east: 4, north: 0, facing: 'EAST' }, { east: 5, north: 0 }],
+      'southern' => [{ east: 0, north: 0, facing: 'SOUTH' }, { east: 0, north: -1 }],
+      'western' => [{ east: 0, north: 2, facing: 'WEST' }, { east: -1, north: 2 }]
+    }.each do |edge, (orientation, next_position)|
+      context "when at #{edge} most limit" do
+        before do
+          allow(robot_instance).to receive_messages(report: orientation, next_position: next_position, placed?: true)
+          allow(tabletop).to receive(:valid_position?).and_return(true)
+          allow(tabletop).to receive(:valid_position?).with(next_position).and_return(false)
 
-      allow(tabletop).to receive(:valid_position?).and_return(true)
-      allow(tabletop).to receive(:valid_position?).with(position).and_return(false)
+          runner.place(**orientation)
+          runner.move
+        end
 
-      runner.place(**orientation)
-      runner.move
-    end
+        it "can not move #{orientation[:facing].downcase}" do
+          expect(robot_instance).not_to have_received(:move)
+        end
 
-    context 'when at northern most limit' do
-      let(:orientation) { { east: 0, north: 4, facing: 'NORTH' } }
-      let(:position) { { east: 0, north: 5 } }
-
-      it 'can not move north' do
-        expect(robot_instance).not_to have_received(:move)
-      end
-
-      it 'reports the original position' do
-        expect do
-          runner.report
-        end.to output(
-          "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}\n"
-        ).to_stdout
-      end
-    end
-
-    context 'when at eastern most limit' do
-      let(:orientation) { { east: 4, north: 0, facing: 'EAST' } }
-      let(:position) { { east: 5, north: 0 } }
-
-      it 'can not move east' do
-        expect(robot_instance).not_to have_received(:move)
-      end
-
-      it 'reports the original position' do
-        expect do
-          runner.report
-        end.to output(
-          "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}\n"
-        ).to_stdout
-      end
-    end
-
-    context 'when at southern most limit' do
-      let(:orientation) { { east: 0, north: 0, facing: 'SOUTH' } }
-      let(:position) { { east: 0, north: -1 } }
-
-      it 'can not move south' do
-        expect(robot_instance).not_to have_received(:move)
-      end
-
-      it 'reports the original position' do
-        expect do
-          runner.report
-        end.to output(
-          "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}\n"
-        ).to_stdout
-      end
-    end
-
-    context 'when at western most limit' do
-      let(:orientation) { { east: 0, north: 2, facing: 'WEST' } }
-      let(:position) { { east: -1, north: 0 } }
-
-      it 'can not move west' do
-        expect(robot_instance).not_to have_received(:move)
-      end
-
-      it 'reports the original position' do
-        expect do
-          runner.report
-        end.to output(
-          "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}\n"
-        ).to_stdout
+        it 'reports the original position' do
+          expect { runner.report }.to output(
+            "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}\n"
+          ).to_stdout
+        end
       end
     end
   end
