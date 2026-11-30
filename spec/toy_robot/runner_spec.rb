@@ -22,11 +22,7 @@ RSpec.describe ToyRobot::Runner do
 
   describe 'placing the robot on the tabletop' do
     context 'with a valid position' do
-      before do
-        allow(tabletop).to receive(:valid_position?).with(east: 0, north: 0).and_return(true)
-      end
-
-      it 'is successful' do
+      it "sets the robot's orientation" do
         runner.place(east: 0, north: 0, facing: 'NORTH')
         expect(robot_instance).to have_received(:orientation).with(
           east: 0, north: 0, facing: 'NORTH'
@@ -42,10 +38,6 @@ RSpec.describe ToyRobot::Runner do
     end
 
     context 'with an invalid position' do
-      before do
-        allow(tabletop).to receive(:valid_position?).with(east: -1, north: 0).and_return(false)
-      end
-
       it 'can not be placed' do
         runner.place(east: -1, north: 0, facing: 'NORTH')
         expect(robot_instance).not_to have_received(:orientation)
@@ -59,103 +51,46 @@ RSpec.describe ToyRobot::Runner do
   end
 
   describe 'robot actions' do
-    before do
-      allow(robot_instance).to receive_messages(
-        orientation: nil,
-        move: nil,
-        turn_left: nil,
-        turn_right: nil,
-        report: { east: 0, north: 0, facing: 'NORTH' },
-        next_position: { east: 0, north: 1 },
-        placed?: true
-      )
-
-      runner.place(east: 0, north: 0, facing: 'NORTH')
-    end
-
-    describe '#move' do
-      it 'delegates the move action to the robot when robot is placed' do
-        runner.move
-        expect(robot_instance).to have_received(:move)
+    context 'when the robot is placed' do
+      before do
+        allow(robot_instance).to receive(:placed?).and_return(true)
       end
 
-      it 'does not move the robot when it is not placed' do
-        allow(robot_instance).to receive(:placed?).and_return(false)
-        runner.move
-        expect(robot_instance).not_to have_received(:move)
-      end
-    end
-
-    describe '#turn_left' do
-      it 'delegates the turn_left action to the robot when the robot is placed' do
-        runner.turn_left
-        expect(robot_instance).to have_received(:turn_left)
+      %i[move turn_left turn_right].each do |action|
+        it "delegates #{action} to the robot" do
+          runner.public_send(action)
+          expect(robot_instance).to have_received(action)
+        end
       end
 
-      it 'does not turn the robot when it is not placed' do
-        allow(robot_instance).to receive(:placed?).and_return(false)
-        runner.turn_left
-        expect(robot_instance).not_to have_received(:turn_left)
-      end
-    end
-
-    describe '#turn_right' do
-      it 'delegates the turn_right action to the robot when the robot is placed' do
-        runner.turn_right
-        expect(robot_instance).to have_received(:turn_right)
-      end
-
-      it 'does not turn the robot when it is not placed' do
-        allow(robot_instance).to receive(:placed?).and_return(false)
-        runner.turn_right
-        expect(robot_instance).not_to have_received(:turn_right)
-      end
-    end
-
-    describe '#report' do
-      it 'delegates the report action to the robot and returns the result' do
-        runner.report
-        expect(robot_instance).to have_received(:report)
-      end
-
-      it 'returns the robot position and facing direction in a readable form' do
+      it 'prints the robot position and facing direction in a readable form' do
         expect { runner.report }.to output("Robot is at (0, 0) facing NORTH\n").to_stdout
       end
+    end
 
-      it 'does not report the robot when it is not placed' do
-        allow(robot_instance).to receive(:placed?).and_return(false)
-        runner.report
-        expect(robot_instance).not_to have_received(:report)
+    context 'when the robot is not placed' do
+      %i[move turn_left turn_right report].each do |action|
+        it "ignores #{action}" do
+          runner.public_send(action)
+          expect(robot_instance).not_to have_received(action)
+        end
       end
     end
   end
 
-  describe 'boundary constraints' do
+  describe 'at the edge of the tabletop' do
+    subject(:runner) { described_class.new(robot: ToyRobot::Robot.new, tabletop: tabletop) }
+
     {
-      'northern' => [{ east: 0, north: 4, facing: 'NORTH' }, { east: 0, north: 5 }],
-      'eastern' => [{ east: 4, north: 0, facing: 'EAST' }, { east: 5, north: 0 }],
-      'southern' => [{ east: 0, north: 0, facing: 'SOUTH' }, { east: 0, north: -1 }],
-      'western' => [{ east: 0, north: 2, facing: 'WEST' }, { east: -1, north: 2 }]
-    }.each do |edge, (orientation, next_position)|
-      context "when at #{edge} most limit" do
-        before do
-          allow(robot_instance).to receive_messages(report: orientation, next_position: next_position, placed?: true)
-          allow(tabletop).to receive(:valid_position?).and_return(true)
-          allow(tabletop).to receive(:valid_position?).with(next_position).and_return(false)
-
-          runner.place(**orientation)
-          runner.move
-        end
-
-        it "can not move #{orientation[:facing].downcase}" do
-          expect(robot_instance).not_to have_received(:move)
-        end
-
-        it 'reports the original position' do
-          expect { runner.report }.to output(
-            "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}\n"
-          ).to_stdout
-        end
+      'north' => [0, 4, 'NORTH'],
+      'east' => [4, 0, 'EAST'],
+      'south' => [0, 0, 'SOUTH'],
+      'west' => [0, 2, 'WEST']
+    }.each do |edge, (east, north, facing)|
+      it "ignores a move off the #{edge} edge" do
+        runner.place(east:, north:, facing:)
+        runner.move
+        expect { runner.report }.to output("Robot is at (#{east}, #{north}) facing #{facing}\n").to_stdout
       end
     end
   end
