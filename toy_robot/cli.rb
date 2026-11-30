@@ -9,21 +9,22 @@ module ToyRobot
   class CLI
     BANNER = 'Usage: toy_robot_simulator [options]'
 
-    def self.run
-      options = parse_options
-      abort "Unexpected argument(s): #{ARGV.join(' ')}. Did you mean --file?" unless ARGV.empty?
+    def self.run(argv: ARGV, input: $stdin, output: $stdout)
+      args = argv.dup
+      options = parse_options(args, output)
+      abort "Unexpected argument(s): #{args.join(' ')}. Did you mean --file?" unless args.empty?
 
       dispatcher = ToyRobot::Dispatcher.new
 
       if (file = options[:file])
         run_file_mode(file, dispatcher)
       else
-        run_repl_mode(dispatcher)
+        run_repl_mode(dispatcher, input, output)
       end
     end
 
     # rubocop:disable Metrics/MethodLength
-    def self.parse_options
+    def self.parse_options(args, output)
       options = {}
       OptionParser.new do |opts|
         opts.banner = BANNER
@@ -33,10 +34,10 @@ module ToyRobot
         end
 
         opts.on('-h', '--help', 'Prints this help') do
-          puts opts
+          output.puts opts
           exit
         end
-      end.parse!
+      end.parse!(args)
       options
     rescue OptionParser::ParseError => e
       abort "#{e.message}\n#{BANNER}"
@@ -51,22 +52,22 @@ module ToyRobot
     end
 
     # rubocop:disable Metrics/MethodLength
-    def self.run_repl_mode(dispatcher)
-      puts "ToyRobot REPL started. Type commands or 'EXIT' to quit."
+    def self.run_repl_mode(dispatcher, input, output)
+      output.puts "ToyRobot REPL started. Type commands or 'EXIT' to quit."
       loop do
-        print '> '
-        line = $stdin.gets
+        output.print '> '
+        line = input.gets
         unless line
-          puts # end the prompt line on Ctrl-D
+          output.puts # end the prompt line on Ctrl-D
           break
         end
 
-        input = line.chomp
-        break if input.upcase == 'EXIT'
+        entry = line.chomp
+        break if entry.upcase == 'EXIT'
 
-        command = dispatcher.parser.parse(command: input)
+        command = dispatcher.parser.parse(command: entry)
         if command.first == :invalid
-          puts "Invalid command: #{command.last}"
+          output.puts "Invalid command: #{command.last}"
         else
           dispatcher.run(commands: [command])
         end
