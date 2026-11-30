@@ -15,8 +15,8 @@ module ToyRobot
 
       dispatcher = ToyRobot::Dispatcher.new
 
-      if options[:file]
-        run_file_mode(options[:file], dispatcher)
+      if (file = options[:file])
+        run_file_mode(file, dispatcher)
       else
         run_repl_mode(dispatcher)
       end
@@ -55,9 +55,14 @@ module ToyRobot
       puts "ToyRobot REPL started. Type commands or 'EXIT' to quit."
       loop do
         print '> '
-        input = $stdin.gets&.chomp
-        puts if input.nil?
-        break if input.nil? || input.upcase == 'EXIT'
+        line = $stdin.gets
+        unless line
+          puts # end the prompt line on Ctrl-D
+          break
+        end
+
+        input = line.chomp
+        break if input.upcase == 'EXIT'
 
         command = dispatcher.parser.parse(command: input)
         if command.first == :invalid
