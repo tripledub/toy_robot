@@ -45,7 +45,12 @@ module ToyRobot
 
     def self.run_file_mode(file_path, dispatcher)
       commands = dispatcher.read_commands_from_file(file_path: file_path)
-      dispatcher.run(commands: commands)
+      commands.each.with_index(1) do |command, line|
+        next if blank?(command)
+
+        problem = execute(dispatcher, command)
+        warn "#{file_path}:#{line}: #{problem}" if problem
+      end
     rescue SystemCallError => e
       abort "Cannot read command file '#{file_path}': #{e.class.new.message}"
     end
@@ -75,6 +80,10 @@ module ToyRobot
       when :place then off_table_message(runner.tabletop, *args)
       else NOT_PLACED_HINT unless runner.robot_in_place?
       end
+    end
+
+    def self.blank?(command)
+      command.first == :invalid && command.last.strip.empty?
     end
 
     def self.off_table_message(tabletop, east, north, _facing)

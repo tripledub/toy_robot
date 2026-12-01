@@ -35,6 +35,32 @@ RSpec.describe ToyRobot::CLI do
       end
     end
 
+    context 'when the command file has commands that cannot run' do
+      let(:warnings) do
+        "commands.txt:1: #{described_class::NOT_PLACED_HINT}\n" \
+          "commands.txt:2: Invalid command: JUMP\n" \
+          "commands.txt:3: (9, 9) is off the table, which runs from (0, 0) to (4, 4)\n"
+      end
+
+      before do
+        allow(runner).to receive(:robot_in_place?).and_return(false)
+        allow(dispatcher).to receive_messages(
+          read_commands_from_file: [[:move], [:invalid, 'JUMP'], [:place, 9, 9, 'NORTH'], [:invalid, ' '],
+                                    [:place, 0, 0, 'NORTH']],
+          run: nil
+        )
+      end
+
+      it 'warns on stderr with the file and line of each one, skipping blank lines' do
+        expect { run_cli('--file', 'commands.txt') }.to output(warnings).to_stderr
+      end
+
+      it 'still runs the commands that can run', :aggregate_failures do
+        expect { run_cli('--file', 'commands.txt') }.to output.to_stderr
+        expect(dispatcher).to have_received(:run).once.with(commands: [[:place, 0, 0, 'NORTH']])
+      end
+    end
+
     it 'aborts with a readable error when the command file cannot be read' do
       allow(dispatcher).to receive(:read_commands_from_file).and_raise(Errno::ENOENT)
 
