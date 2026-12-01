@@ -97,15 +97,23 @@ RSpec.describe ToyRobot::Runner do
     subject(:runner) { described_class.new(robot: ToyRobot::Robot.new, tabletop: tabletop) }
 
     {
-      'north' => [0, 4, 'NORTH'],
-      'east' => [4, 0, 'EAST'],
-      'south' => [0, 0, 'SOUTH'],
-      'west' => [0, 2, 'WEST']
-    }.each do |edge, (east, north, facing)|
-      it "ignores a move off the #{edge} edge" do
-        runner.place(east:, north:, facing:)
-        runner.move
-        expect { runner.report }.to output("Robot is at (#{east}, #{north}) facing #{facing}\n").to_stdout
+      'north' => [0, 4, 'NORTH', '(0, 5)'],
+      'east' => [4, 0, 'EAST', '(5, 0)'],
+      'south' => [0, 0, 'SOUTH', '(0, -1)'],
+      'west' => [0, 2, 'WEST', '(-1, 2)']
+    }.each do |edge, (east, north, facing, beyond)|
+      context "when facing off the #{edge} edge" do
+        before { runner.place(east:, north:, facing:) }
+
+        it 'stays where it is' do
+          runner.move
+          expect { runner.report }.to output("Robot is at (#{east}, #{north}) facing #{facing}\n").to_stdout
+        end
+
+        it 'explains why it did not move' do
+          expect(runner.move)
+            .to eq("Can't move #{facing}: #{beyond} is off the table, which runs from (0, 0) to (4, 4)")
+        end
       end
     end
   end

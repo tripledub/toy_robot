@@ -43,7 +43,7 @@ module ToyRobot
     #   runner.place(east: 5, north: 0, facing: "NORTH")
     #   # => "(5, 0) is off the table, which runs from (0, 0) to (4, 4)"
     def place(east:, north:, facing:)
-      return off_table_message(east, north) unless tabletop.valid_position?(east:, north:)
+      return off_table_message(east:, north:) unless tabletop.valid_position?(east:, north:)
 
       robot.orientation(east: east, north: north, facing: facing)
       nil
@@ -51,12 +51,17 @@ module ToyRobot
 
     # Moves the robot one unit forward in the direction it is facing.
     #
-    # A move that would take the robot off the table is ignored without a message,
-    # as the Toy Robot rules require.
+    # A move that would take the robot off the table is ignored, and the robot stays put.
     #
-    # @return [String, nil] Why nothing happened if the robot is not placed, otherwise nil.
+    # @return [String, nil] Why the robot did not move, or nil if it did.
     def move
-      when_placed { robot.move if tabletop.valid_position?(**robot.next_position) }
+      when_placed do
+        target = robot.next_position
+        # `return` here leaves #move with the message, skipping when_placed's nil.
+        return "Can't move #{robot.facing}: #{off_table_message(**target)}" unless tabletop.valid_position?(**target)
+
+        robot.move
+      end
     end
 
     # Turns the robot 90 degrees to the left.
@@ -99,7 +104,7 @@ module ToyRobot
       nil
     end
 
-    def off_table_message(east, north)
+    def off_table_message(east:, north:)
       "(#{east}, #{north}) is off the table, which runs from (0, 0) to " \
         "(#{tabletop.width - 1}, #{tabletop.height - 1})"
     end
