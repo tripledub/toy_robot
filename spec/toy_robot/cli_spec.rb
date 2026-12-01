@@ -4,7 +4,8 @@ require 'spec_helper'
 
 RSpec.describe ToyRobot::CLI do
   describe '.run' do
-    let(:dispatcher) { instance_double(ToyRobot::Dispatcher, parser: ToyRobot::Command) }
+    let(:runner) { instance_double(ToyRobot::Runner, robot_in_place?: true) }
+    let(:dispatcher) { instance_double(ToyRobot::Dispatcher, parser: ToyRobot::Command, runner:) }
     let(:out) { StringIO.new }
 
     before do
@@ -58,7 +59,7 @@ RSpec.describe ToyRobot::CLI do
     end
 
     context 'when run without arguments (REPL mode)' do
-      banner = "ToyRobot REPL started. Type commands or 'EXIT' to quit.\n"
+      let(:banner) { "#{described_class::GREETING}\n" }
       let(:commands_run) { [] }
 
       before do
@@ -66,17 +67,40 @@ RSpec.describe ToyRobot::CLI do
       end
 
       {
-        'runs each command until EXIT' => ["MOVE\nEXIT\n", "#{banner}> > ", [[:move]]],
-        'stops at exit typed in lowercase' => ["exit\nMOVE\n", "#{banner}> ", []],
-        'ends the prompt line when input ends' => ["MOVE\n", "#{banner}> > \n", [[:move]]],
+        'runs each command until EXIT' => ["MOVE\nEXIT\n", '> > ', [[:move]]],
+        'stops at exit typed in lowercase' => ["exit\nMOVE\n", '> ', []],
+        'ends the prompt line when input ends' => ["MOVE\n", "> > \n", [[:move]]],
         'reports an invalid command and carries on' => [
-          "JUMP\nMOVE\nEXIT\n", "#{banner}> Invalid command: JUMP\n> > ", [[:move]]
+          "JUMP\nMOVE\nEXIT\n", "> Invalid command: JUMP\n> > ", [[:move]]
         ]
       }.each do |behaviour, (input, transcript, commands)|
         it behaviour do
           run_cli(input:)
-          expect([out.string, commands_run]).to eq([transcript, commands])
+          expect([out.string, commands_run]).to eq([banner + transcript, commands])
         end
+      end
+
+      it 'explains why commands are ignored before the robot is placed' do
+        allow(runner).to receive(:robot_in_place?).and_return(false)
+        hint = "The robot is not on the table yet. Start with PLACE X,Y,F, e.g. PLACE 0,0,NORTH\n"
+
+        run_cli(input: "MOVE\nREPORT\nEXIT\n")
+        expect([out.string, commands_run]).to eq(["#{banner}> #{hint}> #{hint}> ", []])
+      end
+
+      it 'runs PLACE when the robot is not on the table yet' do
+        allow(runner).to receive(:robot_in_place?).and_return(false)
+
+        run_cli(input: "PLACE 0,0,NORTH\nEXIT\n")
+        expect([out.string, commands_run]).to eq(["#{banner}> > ", [[:place, 0, 0, 'NORTH']]])
+      end
+
+      it 'quits on a fresh line when interrupted with Ctrl-C' do
+        input = StringIO.new
+        allow(input).to receive(:gets).and_raise(Interrupt)
+
+        described_class.run(argv: [], input:, output: out)
+        expect(out.string).to eq("#{banner}> \n")
       end
     end
   end

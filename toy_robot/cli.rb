@@ -8,6 +8,8 @@ module ToyRobot
   # CLI for the Toy Robot Simulator
   class CLI
     BANNER = 'Usage: toy_robot_simulator [options]'
+    GREETING = "ToyRobot REPL started. Type commands or 'EXIT' to quit."
+    NOT_PLACED_HINT = 'The robot is not on the table yet. Start with PLACE X,Y,F, e.g. PLACE 0,0,NORTH'
 
     def self.run(argv: ARGV, input: $stdin, output: $stdout)
       args = argv.dup
@@ -49,15 +51,23 @@ module ToyRobot
     end
 
     def self.run_repl_mode(dispatcher, input, output)
-      output.puts "ToyRobot REPL started. Type commands or 'EXIT' to quit."
+      output.puts GREETING
       while (entry = read_entry(input, output))
-        command = dispatcher.parser.parse(command: entry)
-        if command.first == :invalid
-          output.puts "Invalid command: #{command.last}"
-        else
-          dispatcher.run(commands: [command])
-        end
+        problem = execute(dispatcher, dispatcher.parser.parse(command: entry))
+        output.puts problem if problem
       end
+    rescue Interrupt
+      output.puts # leave the terminal on a fresh line after Ctrl-C
+    end
+
+    # Runs one parsed command. Returns a message for the user if it could not run.
+    def self.execute(dispatcher, command)
+      action, *args = command
+      return "Invalid command: #{args.first}" if action == :invalid
+      return NOT_PLACED_HINT unless action == :place || dispatcher.runner.robot_in_place?
+
+      dispatcher.run(commands: [command])
+      nil
     end
 
     # Prompts for and reads one line. Returns nil at end of input or on EXIT.
