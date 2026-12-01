@@ -100,9 +100,9 @@ The files in `spec/fixtures/acceptance/` are run end to end through the real exe
 
 | File                   | What it exercises                                              | Expected stdout                      |
 | ---------------------- | -------------------------------------------------------------- | ------------------------------------ |
-| `example_a.txt`        | `PLACE 0,0,NORTH` → `MOVE` → `REPORT`                          | `Robot is at (0, 1) facing NORTH`    |
-| `example_b.txt`        | `PLACE 0,0,NORTH` → `LEFT` → `REPORT`                          | `Robot is at (0, 0) facing WEST`     |
-| `example_c.txt`        | `PLACE 1,2,EAST` → `MOVE` ×2 → `LEFT` → `MOVE` → `REPORT`      | `Robot is at (3, 3) facing NORTH`    |
+| `scenario_a.txt`       | Scenario A from the brief: `PLACE 0,0,NORTH` → `MOVE` → `REPORT` | `Robot is at (0, 1) facing NORTH`    |
+| `scenario_b.txt`       | Scenario B from the brief: `PLACE 0,0,NORTH` → `LEFT` → `REPORT` | `Robot is at (0, 0) facing WEST`     |
+| `scenario_c.txt`       | Scenario C from the brief: `PLACE 1,2,EAST` → `MOVE` ×2 → `LEFT` → `MOVE` → `REPORT` | `Robot is at (3, 3) facing NORTH`    |
 | `around_the_edges.txt` | Walks the whole edge; a move off each of the four sides is blocked | `Robot is at (0, 3) facing SOUTH` (plus 4 warnings) |
 | `mistakes.txt`         | Commands before PLACE, unknown and lower-case commands, a bad direction, off-table PLACEs, blank lines | `Robot is at (2, 3) facing WEST` twice (plus 7 warnings) |
 
@@ -133,32 +133,7 @@ $ bundle exec rubocop
 
 ## Approach
 
-I split the problem into small objects, each with one job, so the rules can be tested without the command line and vice versa:
-
-| Class        | Responsibility                                                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| `CLI`        | Reads options and input (file or REPL) and prints results. No game rules.                          |
-| `Command`    | Turns a line of text into a structured command, e.g. `"PLACE 1,2,EAST"` → `[:place, 1, 2, "EAST"]`. |
-| `Dispatcher` | Sends each structured command to the runner and passes back the result.                            |
-| `Runner`     | Enforces the rules: nothing before `PLACE`, no move off the table.                                 |
-| `Robot`      | Holds position and direction and knows how to move and turn.                                       |
-| `Tabletop`   | Knows its size and whether a position is on it.                                                    |
-
-How a command flows through them:
-
-```text
-line of text → Command.parse → Dispatcher#execute → Runner (asks Robot + Tabletop)
-                                                  ← nil, or a message explaining why not
-CLI prints the message: on screen in the REPL, on stderr (file:line) in file mode
-```
-
-Key decisions:
-
-- **Every command returns `nil` when it runs, or a message saying why it didn't.** The rules live in one place (`Runner`), and the CLI only decides where a message is shown.
-- **Ignored commands explain themselves.** The brief says invalid commands are ignored, and they still are: the robot never moves for them. A silent "nothing happened" was confusing when trying the REPL, though, so each one now gets a short reason. In file mode those reasons go to stderr, so stdout is exactly the brief's output.
-- **The CLI takes its input and output as arguments** (`CLI.run(argv:, input:, output:)`), so tests drive it with plain strings instead of stubbing `ARGV` and `$stdin`.
-- **Tested at two levels.** Unit specs check each class, with table-driven examples for each direction and edge. Acceptance specs run the real executable against the test data files, so the pieces are proven to work together.
-- **Small, focused commits**, with RuboCop and RubyCritic used to keep the code readable as features were added.
+See [APPROACH.md](APPROACH.md) for how I approached the problem: the scope and history of the work, the design, and the key decisions.
 
 ## Future Improvements
 

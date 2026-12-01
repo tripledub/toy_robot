@@ -19,9 +19,9 @@ RSpec.describe ToyRobot::CLI, '.run' do
   describe 'file mode' do
     # data file => [what it prints to stdout, the warnings it prints to stderr (file:line: message)]
     {
-      'example_a.txt' => ['Robot is at (0, 1) facing NORTH', []],
-      'example_b.txt' => ['Robot is at (0, 0) facing WEST', []],
-      'example_c.txt' => ['Robot is at (3, 3) facing NORTH', []],
+      'scenario_a.txt' => ['Robot is at (0, 1) facing NORTH', []],
+      'scenario_b.txt' => ['Robot is at (0, 0) facing WEST', []],
+      'scenario_c.txt' => ['Robot is at (3, 3) facing NORTH', []],
       'around_the_edges.txt' => [
         'Robot is at (0, 3) facing SOUTH',
         ["2: Can't move SOUTH: (0, -1) #{table}",
