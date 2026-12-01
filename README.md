@@ -133,7 +133,38 @@ $ bundle exec rubocop
 
 ## Approach
 
-See [APPROACH.md](APPROACH.md) for how I approached the problem: the scope and history of the work, the design, and the key decisions.
+### Scope and history
+
+I built the core simulator in December 2024 (the commits up to `873cb46`): placement, movement, turning, reporting, the boundary rules, file input and a basic REPL, test-driven throughout. There was little left to improve in the core, so my later work (November–December 2026) went into the command-line experience: readable errors for bad options and files, explanations for ignored commands, file-mode warnings on stderr, up-arrow history and clean Ctrl-C/Ctrl-D handling. That work also tidied the tests and fixed a few code-quality issues. The git history shows the two phases separately.
+
+### Design
+
+I split the problem into small objects, each with one job, so the rules can be tested without the command line and vice versa:
+
+| Class        | Responsibility                                                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| `CLI`        | Reads options and input (file or REPL) and prints results. No game rules.                          |
+| `Command`    | Turns a line of text into a structured command, e.g. `"PLACE 1,2,EAST"` → `[:place, 1, 2, "EAST"]`. |
+| `Dispatcher` | Sends each structured command to the runner and passes back the result.                            |
+| `Runner`     | Enforces the rules: nothing before `PLACE`, no move off the table.                                 |
+| `Robot`      | Holds position and direction and knows how to move and turn.                                       |
+| `Tabletop`   | Knows its size and whether a position is on it.                                                    |
+
+How a command flows through them:
+
+```text
+line of text → Command.parse → Dispatcher#execute → Runner (asks Robot + Tabletop)
+                                                  ← nil, or a message explaining why not
+CLI prints the message: on screen in the REPL, on stderr (file:line) in file mode
+```
+
+Key decisions:
+
+- **Every command returns `nil` when it runs, or a message saying why it didn't.** The rules live in one place (`Runner`), and the CLI only decides where a message is shown.
+- **Ignored commands explain themselves.** The brief says a move that would make the robot fall "must be ignored", and commands before the first valid `PLACE` are "discarded". They still are: the robot never moves for them. Unrecognised input is skipped the same way. A silent "nothing happened" was confusing in the REPL, though, so each skipped command now gets a short reason. In file mode those reasons go to stderr, so stdout holds only the REPORT output.
+- **The CLI takes its input and output as arguments** (`CLI.run(argv:, input:, output:)`), so tests drive it with plain strings instead of stubbing `ARGV` and `$stdin`.
+- **Tested at two levels.** Unit specs check each class, with table-driven examples for each direction and edge. Acceptance specs run the real executable against the test data files, so the pieces are proven to work together.
+- **Small, focused commits**, with RuboCop and RubyCritic used to keep the code readable as features were added.
 
 ## Future Improvements
 
