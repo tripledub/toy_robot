@@ -65,7 +65,7 @@ sequenceDiagram
 
 ## Requirements
 
-- Ruby 3.0+
+- Ruby 4.0.10 (pinned in the `Gemfile` and `.ruby-version`)
 - Make the script executable: `chmod +x toy_robot_simulator`
 
 ## Running Tests
@@ -76,7 +76,13 @@ To run the test suite:
 
 ```bash
 bundle install
-rspec
+bundle exec rspec
+```
+
+To check code style with RuboCop:
+
+```bash
+bundle exec rubocop
 ```
 
 ## Example

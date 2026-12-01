@@ -3,8 +3,7 @@
 require 'simplecov'
 
 SimpleCov.start do
-  track_files 'toy_robot/**/*.rb'
-  add_filter %r{^/spec/}
+  cover 'toy_robot.rb', 'toy_robot/**/*.rb'
 end
 
 require_relative '../toy_robot'
