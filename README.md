@@ -1,181 +1,172 @@
 # Toy Robot Simulator
 
-The Toy Robot Simulator is a command-line application that simulates a toy robot moving on a 5x5 tabletop grid. The robot can be placed, moved, rotated, and asked to report its position, all while respecting the table's boundaries.
+A command-line simulation of a toy robot moving on a 5×5 tabletop. The robot can be placed, moved, turned and asked to report its position, and it never falls off the table. Commands can be typed interactively or run from a file.
 
-## Architecture
+## Setup
 
-The following sequence diagram illustrates how commands flow through the system:
+### Requirements
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant CLI
-    participant Dispatcher
-    participant Command
-    participant Runner
-    participant Robot
-    participant Tabletop
+- Ruby **4.0.10** (pinned in `.ruby-version` and the `Gemfile`), for example via `rbenv install 4.0.10`
+- Bundler (ships with Ruby)
 
-    User->>CLI: ./toy_robot_simulator [--file FILE]
-    CLI->>CLI: parse_options()
-    CLI->>Dispatcher: new()
-    Dispatcher->>Runner: new()
-    Runner->>Robot: new()
-    Runner->>Tabletop: new()
-
-    alt File mode
-        CLI->>Dispatcher: read_commands_from_file(file_path:)
-        loop Each line
-            Dispatcher->>Command: parse(command:)
-            Command-->>Dispatcher: [:place, 0, 0, "NORTH"]
-        end
-        CLI->>Dispatcher: run(commands:)
-    else REPL mode
-        loop Until EXIT
-            User->>CLI: "PLACE 0,0,NORTH"
-            CLI->>Command: parse(command:) via dispatcher.parser
-            Command-->>CLI: [:place, 0, 0, "NORTH"]
-            alt Invalid command
-                CLI-->>User: "Invalid command: ..."
-            else Valid command
-                CLI->>Dispatcher: run(commands: [command])
-            end
-        end
-    end
-
-    Note over Dispatcher,Tabletop: Each parsed command is executed against the Runner
-
-    Dispatcher->>Runner: place(east: 0, north: 0, facing: "NORTH")
-    Runner->>Tabletop: valid_position?(east: 0, north: 0)
-    Tabletop-->>Runner: true
-    Runner->>Robot: orientation(east: 0, north: 0, facing: "NORTH")
-
-    Dispatcher->>Runner: move()
-    Runner->>Robot: next_position()
-    Robot-->>Runner: {east: 0, north: 1}
-    Runner->>Tabletop: valid_position?(east: 0, north: 1)
-    Tabletop-->>Runner: true
-    Runner->>Robot: move()
-
-    Dispatcher->>Runner: report()
-    Runner->>Robot: report()
-    Robot-->>Runner: {east: 0, north: 1, facing: "NORTH"}
-    Runner-->>User: puts "Robot is at (0, 1) facing NORTH"
-```
-
-## Requirements
-
-- Ruby 4.0.10 (pinned in the `Gemfile` and `.ruby-version`)
-- Make the script executable: `chmod +x toy_robot_simulator`
-
-## Running Tests
-
-This project uses [RSpec](https://rspec.info/) for testing.
-
-To run the test suite:
+### Install
 
 ```bash
+git clone <this repository>
+cd toy_robot
 bundle install
-bundle exec rspec
 ```
 
-To check code style with RuboCop:
+There is no build step: Ruby runs the source directly.
+
+### Run
 
 ```bash
-bundle exec rubocop
+./toy_robot_simulator                      # interactive mode (REPL)
+./toy_robot_simulator --file commands.txt  # run commands from a file
+./toy_robot_simulator --help
 ```
 
-## Example
+### Test
 
 ```bash
-$ ./toy_robot_simulator
-ToyRobot REPL started. Type commands or 'EXIT' to quit.
-> PLACE 0,0,NORTH
-> MOVE
-> REPORT
-Robot is at (0, 1) facing NORTH
+bundle exec rspec      # full test suite, with a coverage summary
+bundle exec rubocop    # code style
 ```
-
-## Features
-
-- **Place the Robot** at a specific position and orientation on the tabletop.
-- **Move the Robot** one unit forward in the direction it is facing.
-- **Turn the Robot** left or right (90 degrees).
-- **Report the Position** of the robot.
-- **File-Based Commands:** Execute a series of pre-defined commands from a file.
-- **Interactive REPL:** Control the robot interactively via a command-line interface.
 
 ## Usage
 
-The simulator can be used in two modes: **File Mode** and **Interactive REPL Mode**.
+### Commands
 
-### File Mode
+| Command       | Description                                                                         |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `PLACE X,Y,F` | Put the robot at `(X, Y)` facing `F` (`NORTH`, `EAST`, `SOUTH` or `WEST`).          |
+| `MOVE`        | Move one square forward in the direction the robot is facing.                       |
+| `LEFT`        | Turn 90° left without moving.                                                       |
+| `RIGHT`       | Turn 90° right without moving.                                                      |
+| `REPORT`      | Print the robot's position and direction, e.g. `Robot is at (0, 1) facing NORTH`.   |
 
-Run commands from a file by specifying the file path:
+`(0, 0)` is the south-west corner. Commands are upper case. Nothing happens until the first valid `PLACE`, and a later `PLACE` moves the robot again.
+
+### Interactive mode (REPL)
+
+```text
+$ ./toy_robot_simulator
+ToyRobot REPL started. Type commands or 'EXIT' to quit.
+> MOVE
+The robot is not on the table yet. Start with PLACE X,Y,F, e.g. PLACE 0,0,NORTH
+> PLACE 0,4,NORTH
+> MOVE
+Can't move NORTH: (0, 5) is off the table, which runs from (0, 0) to (4, 4)
+> RIGHT
+> MOVE
+> REPORT
+Robot is at (1, 4) facing EAST
+> EXIT
+```
+
+- Up and down arrows recall earlier commands.
+- `EXIT` (any case), Ctrl-D or Ctrl-C quits.
+- Blank lines are ignored.
+
+### File mode
+
+The file holds one command per line:
 
 ```bash
 ./toy_robot_simulator --file commands.txt
 ```
 
-**Command File Format**
+REPORT output goes to **stdout**. Any command that can't run is still skipped as the rules require, but a warning naming the file and line goes to **stderr**. Stdout therefore contains only the robot's reports:
 
-The command file should contain one command per line, such as:
-
-```plaintext
-PLACE 0,0,NORTH
-MOVE
-LEFT
-REPORT
-```
-
-**REPL Mode**
-
-Start an interactive session to control the robot manually:
-
-```bash
-./toy_robot_simulator
-```
-
-```plaintext
-ToyRobot REPL started. Type commands or 'EXIT' to quit.
-> PLACE 0,0,NORTH
-> MOVE
-> REPORT
+```text
+$ ./toy_robot_simulator --file commands.txt
+commands.txt:1: The robot is not on the table yet. Start with PLACE X,Y,F, e.g. PLACE 0,0,NORTH
 Robot is at (0, 1) facing NORTH
-> EXIT
+Robot is at (0, 0) facing WEST
+Robot is at (3, 3) facing NORTH
+
+$ ./toy_robot_simulator --file commands.txt 2>/dev/null
+Robot is at (0, 1) facing NORTH
+Robot is at (0, 0) facing WEST
+Robot is at (3, 3) facing NORTH
 ```
 
-| Command       | Description                                                                 |
-| ------------- | --------------------------------------------------------------------------- |
-| `PLACE X,Y,F` | Places the robot at position `(X, Y)` facing direction `F` (`NORTH`, etc.). |
-| `MOVE`        | Moves the robot one unit forward in the current direction.                  |
-| `LEFT`        | Rotates the robot 90 degrees to the left.                                   |
-| `RIGHT`       | Rotates the robot 90 degrees to the right.                                  |
-| `REPORT`      | Prints the robot's current position and facing direction.                   |
+## Test Data and Results
 
-**Example**
+### Test data
 
+The files in `spec/fixtures/acceptance/` are run end to end through the real executable by `spec/toy_robot/cli_run_acceptance_spec.rb`:
+
+| File                   | What it exercises                                              | Expected stdout                      |
+| ---------------------- | -------------------------------------------------------------- | ------------------------------------ |
+| `example_a.txt`        | `PLACE 0,0,NORTH` → `MOVE` → `REPORT`                          | `Robot is at (0, 1) facing NORTH`    |
+| `example_b.txt`        | `PLACE 0,0,NORTH` → `LEFT` → `REPORT`                          | `Robot is at (0, 0) facing WEST`     |
+| `example_c.txt`        | `PLACE 1,2,EAST` → `MOVE` ×2 → `LEFT` → `MOVE` → `REPORT`      | `Robot is at (3, 3) facing NORTH`    |
+| `around_the_edges.txt` | Walks the whole edge; a move off each of the four sides is blocked | `Robot is at (0, 3) facing SOUTH` (plus 4 warnings) |
+| `mistakes.txt`         | Commands before PLACE, unknown and lower-case commands, a bad direction, off-table PLACEs, blank lines | `Robot is at (2, 3) facing WEST` twice (plus 7 warnings) |
+
+`commands.txt` in the project root is a mixed sample, shown under [File mode](#file-mode). Try any of the files with `./toy_robot_simulator --file <file>`.
+
+### Test suite
+
+| Spec                          | Examples | Covers                                                                  |
+| ----------------------------- | -------: | ----------------------------------------------------------------------- |
+| `cli_run_acceptance_spec.rb`  | 7        | The real executable against the test data above, in file and REPL mode |
+| `cli_spec.rb`                 | 14       | Options, usage errors, REPL input handling, file-mode warnings, Ctrl-C/Ctrl-D |
+| `command_spec.rb`             | 11       | Parsing valid and invalid command text                                  |
+| `dispatcher_spec.rb`          | 11       | Routing commands to the runner and returning its explanations           |
+| `runner_spec.rb`              | 23       | The game rules: placement, moves, turns, reports, edges, explanations   |
+| `robot_spec.rb`               | 22       | Position and direction changes for every facing                         |
+| `tabletop_spec.rb`            | 8        | Table bounds                                                            |
+
+### Results
+
+```text
+$ bundle exec rspec
+96 examples, 0 failures
+Line coverage: 163 / 163 (100.00%)
+
+$ bundle exec rubocop
+17 files inspected, no offenses detected
 ```
-PLACE 1,2,EAST
-MOVE
-LEFT
-REPORT
+
+## Approach
+
+I split the problem into small objects, each with one job, so the rules can be tested without the command line and vice versa:
+
+| Class        | Responsibility                                                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| `CLI`        | Reads options and input (file or REPL) and prints results. No game rules.                          |
+| `Command`    | Turns a line of text into a structured command, e.g. `"PLACE 1,2,EAST"` → `[:place, 1, 2, "EAST"]`. |
+| `Dispatcher` | Sends each structured command to the runner and passes back the result.                            |
+| `Runner`     | Enforces the rules: nothing before `PLACE`, no move off the table.                                 |
+| `Robot`      | Holds position and direction and knows how to move and turn.                                       |
+| `Tabletop`   | Knows its size and whether a position is on it.                                                    |
+
+How a command flows through them:
+
+```text
+line of text → Command.parse → Dispatcher#execute → Runner (asks Robot + Tabletop)
+                                                  ← nil, or a message explaining why not
+CLI prints the message: on screen in the REPL, on stderr (file:line) in file mode
 ```
 
-Output
+Key decisions:
 
-```
-Robot is at (2, 2) facing NORTH
-```
+- **Every command returns `nil` when it runs, or a message saying why it didn't.** The rules live in one place (`Runner`), and the CLI only decides where a message is shown.
+- **Ignored commands explain themselves.** The brief says invalid commands are ignored, and they still are: the robot never moves for them. A silent "nothing happened" was confusing when trying the REPL, though, so each one now gets a short reason. In file mode those reasons go to stderr, so stdout is exactly the brief's output.
+- **The CLI takes its input and output as arguments** (`CLI.run(argv:, input:, output:)`), so tests drive it with plain strings instead of stubbing `ARGV` and `$stdin`.
+- **Tested at two levels.** Unit specs check each class, with table-driven examples for each direction and edge. Acceptance specs run the real executable against the test data files, so the pieces are proven to work together.
+- **Small, focused commits**, with RuboCop and RubyCritic used to keep the code readable as features were added.
 
-## Contributing
+## Future Improvements
 
-Contributions are welcome! If you'd like to improve the simulator or add new features, feel free to fork the repo and open a pull request.
+Given more time, I would:
 
-Please ensure your changes are tested and follow the existing code style (Rubocop-friendly).
-
-1. Fork the project
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -am 'Add new feature'`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
+- **Make the table size configurable** from the command line (`Tabletop` already accepts a width and height).
+- **Accept lower-case commands** such as `place 1,2,east`, which are currently rejected as invalid.
+- **Exit with a non-zero status** when a command file contains lines that couldn't run, so scripts can detect bad input.
+- **Send REPORT through the CLI's output stream** rather than printing directly from `Runner`, so every line of output can be redirected and tested the same way.
+- **Simplify the larger spec files.** The table-driven specs are thorough but score as complex in RubyCritic. Some could share helpers or custom matchers.
+- **Support obstacles or multiple robots**, which the `Runner`/`Tabletop` split would make straightforward to add.
