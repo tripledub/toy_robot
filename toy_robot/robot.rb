@@ -45,19 +45,19 @@ module ToyRobot
       end
     end
 
-    # Moves the robot one step forward in the current direction.
-    # The specific movement is determined by the current facing direction.
+    # Moves the robot one step forward in the direction it is facing.
     #
     # @return [void, String] Returns a message if the direction is invalid.
     # @example
     #   robot.move
     #   # => nil
-    #  robot.facing = "Invalid direction: NORTHWEST"
+    #   ToyRobot::Robot.new(east: 0, north: 0, facing: 'NORTHWEST').move
+    #   # => "Invalid direction: NORTHWEST"
     def move
-      method_name = "move_#{facing.downcase}"
-      send(method_name)
-    rescue NoMethodError
-      "Invalid direction: #{facing}"
+      return "Invalid direction: #{facing}" unless COMPASS.include?(facing)
+
+      @east, @north = next_position.values_at(:east, :north)
+      nil
     end
 
     # Sets the robot's orientation (position and facing direction).
@@ -110,34 +110,6 @@ module ToyRobot
     end
 
     private
-
-    # Moves the robot one step forward in the north direction.
-    #
-    # @return [void]
-    def move_east
-      @east += 1
-    end
-
-    # Moves the robot one step forward in the south direction.
-    #
-    # @return [void]
-    def move_north
-      @north += 1
-    end
-
-    # Moves the robot one step forward in the west direction.
-    #
-    # @return [void]
-    def move_south
-      @north -= 1
-    end
-
-    # Moves the robot one step forward in the east direction.
-    #
-    # @return [void]
-    def move_west
-      @east -= 1
-    end
 
     # Turns the robot 90 degrees in the specified direction.
     #
