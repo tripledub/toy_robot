@@ -72,6 +72,7 @@ RSpec.describe ToyRobot::CLI do
         'runs each command until EXIT' => ["MOVE\nEXIT\n", {}, '> > ', [[:move]]],
         'stops at exit typed in lowercase' => ["exit\nMOVE\n", {}, '> ', []],
         'ends the prompt line when input ends' => ["MOVE\n", {}, "> > \n", [[:move]]],
+        'skips blank lines without a message' => ["\n   \nMOVE\nEXIT\n", {}, '> > > > ', [[:move]]],
         'prints why a command was not run and carries on' => [
           "JUMP\nMOVE\nEXIT\n", { [:invalid, 'JUMP'] => 'Invalid command: JUMP' },
           "> Invalid command: JUMP\n> > ", [[:invalid, 'JUMP'], [:move]]

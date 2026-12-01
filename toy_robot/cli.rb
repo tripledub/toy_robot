@@ -57,7 +57,10 @@ module ToyRobot
     def self.run_repl_mode(dispatcher, input, output)
       output.puts GREETING
       while (entry = read_entry(input, output))
-        problem = dispatcher.execute(dispatcher.parser.parse(command: entry))
+        command = dispatcher.parser.parse(command: entry)
+        next if blank?(command)
+
+        problem = dispatcher.execute(command)
         output.puts problem if problem
       end
     rescue Interrupt
