@@ -35,6 +35,10 @@ RSpec.describe ToyRobot::Runner do
         runner.place(east: 0, north: 0, facing: 'NORTH')
         expect(runner.robot_in_place?).to be true
       end
+
+      it 'returns nil' do
+        expect(runner.place(east: 0, north: 0, facing: 'NORTH')).to be_nil
+      end
     end
 
     context 'with an invalid position' do
@@ -47,6 +51,11 @@ RSpec.describe ToyRobot::Runner do
         runner.place(east: -1, north: 0, facing: 'NORTH')
         expect(runner.robot_in_place?).to be false
       end
+
+      it 'explains that the position is off the table' do
+        expect(runner.place(east: 5, north: 0, facing: 'NORTH'))
+          .to eq('(5, 0) is off the table, which runs from (0, 0) to (4, 4)')
+      end
     end
   end
 
@@ -57,8 +66,8 @@ RSpec.describe ToyRobot::Runner do
       end
 
       %i[move turn_left turn_right].each do |action|
-        it "delegates #{action} to the robot" do
-          runner.public_send(action)
+        it "delegates #{action} to the robot and returns nil", :aggregate_failures do
+          expect(runner.public_send(action)).to be_nil
           expect(robot_instance).to have_received(action)
         end
       end
@@ -66,12 +75,18 @@ RSpec.describe ToyRobot::Runner do
       it 'prints the robot position and facing direction in a readable form' do
         expect { runner.report }.to output("Robot is at (0, 0) facing NORTH\n").to_stdout
       end
+
+      it 'returns nil from report', :aggregate_failures do
+        result = :not_called
+        expect { result = runner.report }.to output.to_stdout
+        expect(result).to be_nil
+      end
     end
 
     context 'when the robot is not placed' do
       %i[move turn_left turn_right report].each do |action|
-        it "ignores #{action}" do
-          runner.public_send(action)
+        it "ignores #{action} and explains why", :aggregate_failures do
+          expect(runner.public_send(action)).to eq(described_class::NOT_PLACED_HINT)
           expect(robot_instance).not_to have_received(action)
         end
       end

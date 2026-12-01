@@ -4,6 +4,8 @@ module ToyRobot
   # The Runner class acts as a controller for the simulation,
   # managing the robot's placement and interactions with the tabletop.
   class Runner
+    NOT_PLACED_HINT = 'The robot is not on the table yet. Start with PLACE X,Y,F, e.g. PLACE 0,0,NORTH'
+
     # Attributes
     # @robot [Robot, nil] The current robot instance, if one is placed on the tabletop.
     attr_reader :robot, :tabletop
@@ -28,71 +30,78 @@ module ToyRobot
 
     # Places the robot on the tabletop at the specified position and facing direction.
     #
-    # The robot is only placed if the specified position is valid (i.e., within the tabletop's bounds).
+    # The robot is only placed if the position is within the tabletop's bounds.
     #
     # @param east [Integer] The east coordinate for the robot's position.
     # @param north [Integer] The north coordinate for the robot's position.
     # @param facing [String] The direction the robot should face (e.g., "NORTH", "EAST").
-    # @return [Robot, :invalid_position]
-    #     The newly created Robot instance, or ni:invalid_position if the position is invalid.
+    # @return [String, nil] Why the robot was not placed, or nil if it was.
     # @example
     #   runner.place(east: 0, north: 0, facing: "NORTH")
-    #   # => #<ToyRobot::Robot:0x00007f9b1b8b3b10 @east=0, @north=0, @facing="NORTH">
+    #   # => nil
     # @example
-    #   runner.place(east: -1, north: 0, facing: "NORTH")
-    #   # => :invalid_position
+    #   runner.place(east: 5, north: 0, facing: "NORTH")
+    #   # => "(5, 0) is off the table, which runs from (0, 0) to (4, 4)"
     def place(east:, north:, facing:)
-      return :invalid unless tabletop.valid_position?(east:, north:)
+      return off_table_message(east, north) unless tabletop.valid_position?(east:, north:)
 
       robot.orientation(east: east, north: north, facing: facing)
+      nil
     end
 
-    # Moves the robot one unit forward in the direction it is currently facing.
+    # Moves the robot one unit forward in the direction it is facing.
     #
-    # The robot must be placed on the tabletop before it can move.
+    # A move that would take the robot off the table is ignored without a message,
+    # as the Toy Robot rules require.
     #
-    # @return [void]
+    # @return [String, nil] Why nothing happened if the robot is not placed, otherwise nil.
     def move
-      return unless robot_in_place? && tabletop.valid_position?(**robot.next_position)
-
-      robot.move
+      when_placed { robot.move if tabletop.valid_position?(**robot.next_position) }
     end
 
     # Turns the robot 90 degrees to the left.
     #
-    # The robot must be placed on the tabletop before it can turn.
+    # @return [String, nil] Why nothing happened if the robot is not placed, otherwise nil.
     def turn_left
-      return unless robot_in_place?
-
-      robot.turn_left
+      when_placed { robot.turn_left }
     end
 
     # Turns the robot 90 degrees to the right.
     #
-    # The robot must be placed on the tabletop before it can turn.
+    # @return [String, nil] Why nothing happened if the robot is not placed, otherwise nil.
     def turn_right
-      return unless robot_in_place?
-
-      robot.turn_right
+      when_placed { robot.turn_right }
     end
 
     # Outputs the robot's current position and facing direction to STDOUT.
     #
-    # The robot must be placed on the tabletop before it can report.
-    # If the robot is not placed, this method will raise an error or fail silently
-    # depending on the implementation of the `robot.report` method.
-    #
-    # @return [void] This method does not return a value; it only outputs to STDOUT.
+    # @return [String, nil] Why nothing happened if the robot is not placed, otherwise nil.
     # @example
     #   # When the robot is at position (0, 0) facing NORTH:
     #   runner.report
     #   # Output to STDOUT:
     #   # => "Robot is at (0, 0) facing NORTH"
     def report
-      return unless robot_in_place?
+      when_placed do
+        orientation = robot.report
+        puts "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}"
+      end
+    end
 
-      orientation = robot.report
-      puts "Robot is at (#{orientation[:east]}, #{orientation[:north]}) facing #{orientation[:facing]}"
+    private
+
+    # Runs the block if the robot is on the table.
+    # Returns NOT_PLACED_HINT if it is not, otherwise nil.
+    def when_placed
+      return NOT_PLACED_HINT unless robot_in_place?
+
+      yield
+      nil
+    end
+
+    def off_table_message(east, north)
+      "(#{east}, #{north}) is off the table, which runs from (0, 0) to " \
+        "(#{tabletop.width - 1}, #{tabletop.height - 1})"
     end
   end
 end
