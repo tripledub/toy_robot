@@ -41,7 +41,23 @@ RSpec.describe ToyRobot::Dispatcher do
     end
 
     it 'ignores commands the runner does not understand' do
-      expect { dispatcher.run(commands: [[:invalid, 'JUMP']]) }.not_to raise_error
+      expect { dispatcher.run(commands: [[:jump]]) }.not_to raise_error
+    end
+  end
+
+  describe '#execute' do
+    it "returns the runner's explanation when a command is not run" do
+      allow(runner).to receive(:move).and_return('not yet')
+      expect(dispatcher.execute([:move])).to eq('not yet')
+    end
+
+    it 'returns nil when the command runs' do
+      allow(runner).to receive(:place).and_return(nil)
+      expect(dispatcher.execute([:place, 0, 0, 'NORTH'])).to be_nil
+    end
+
+    it 'explains an invalid command without involving the runner' do
+      expect(dispatcher.execute([:invalid, 'JUMP'])).to eq('Invalid command: JUMP')
     end
   end
 end

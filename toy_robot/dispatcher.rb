@@ -36,18 +36,30 @@ module ToyRobot
     # Executes a series of commands on the runner.
     #
     # @param commands [Array] An array of structured commands to execute.
-    # @return [void]
+    # @return [Array<String, nil>] The result of #execute for each command.
     # @example
     #   dispatcher.run(commands: [[:place, 0, 0, 'NORTH'], [:move], [:turn_left]])
-    #   # => nil
+    #   # => [nil, nil, nil]
     def run(commands:)
-      commands.each do |command, *args|
-        case command
-        when :place
-          runner.place(east: args[0], north: args[1], facing: args[2])
-        else
-          runner.public_send(command, *args) if runner.respond_to?(command)
-        end
+      commands.map { |command| execute(command) }
+    end
+
+    # Executes one structured command on the runner.
+    #
+    # @param command [Array] A structured command, as returned by the parser.
+    # @return [String, nil] Why the command was not run, or nil if it was.
+    # @example
+    #   dispatcher.execute([:invalid, 'JUMP'])
+    #   # => "Invalid command: JUMP"
+    def execute(command)
+      action, *args = command
+      case action
+      when :invalid
+        "Invalid command: #{args.first}"
+      when :place
+        runner.place(east: args[0], north: args[1], facing: args[2])
+      else
+        runner.public_send(action, *args) if runner.respond_to?(action)
       end
     end
   end

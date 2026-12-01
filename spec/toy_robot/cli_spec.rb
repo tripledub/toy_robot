@@ -4,12 +4,17 @@ require 'spec_helper'
 
 RSpec.describe ToyRobot::CLI do
   describe '.run' do
-    let(:runner) { instance_double(ToyRobot::Runner, robot_in_place?: true, tabletop: ToyRobot::Tabletop.new) }
-    let(:dispatcher) { instance_double(ToyRobot::Dispatcher, parser: ToyRobot::Command, runner:) }
+    let(:dispatcher) { instance_double(ToyRobot::Dispatcher, parser: ToyRobot::Command) }
     let(:out) { StringIO.new }
+    let(:executed) { [] }
+    let(:problems) { {} } # command => the message the dispatcher returns when it can't run it
 
     before do
       allow(ToyRobot::Dispatcher).to receive(:new).and_return(dispatcher)
+      allow(dispatcher).to receive(:execute) do |command|
+        executed << command
+        problems[command]
+      end
     end
 
     def run_cli(*argv, input: '')
@@ -22,42 +27,18 @@ RSpec.describe ToyRobot::CLI do
 
     context 'when run with --file option' do
       before do
-        allow(dispatcher).to receive_messages(read_commands_from_file: [[:move]], run: nil)
-        run_cli('--file', 'commands.txt')
+        allow(dispatcher).to receive(:read_commands_from_file).and_return([[:move], [:invalid, ' '], [:report]])
+        problems[[:report]] = 'not yet'
       end
 
-      it 'reads commands from the file' do
-        expect(dispatcher).to have_received(:read_commands_from_file).with(file_path: 'commands.txt')
-      end
-
-      it 'runs the commands from the file' do
-        expect(dispatcher).to have_received(:run).with(commands: [[:move]])
-      end
-    end
-
-    context 'when the command file has commands that cannot run' do
-      let(:warnings) do
-        "commands.txt:1: #{described_class::NOT_PLACED_HINT}\n" \
-          "commands.txt:2: Invalid command: JUMP\n" \
-          "commands.txt:3: (9, 9) is off the table, which runs from (0, 0) to (4, 4)\n"
-      end
-
-      before do
-        allow(runner).to receive(:robot_in_place?).and_return(false)
-        allow(dispatcher).to receive_messages(
-          read_commands_from_file: [[:move], [:invalid, 'JUMP'], [:place, 9, 9, 'NORTH'], [:invalid, ' '],
-                                    [:place, 0, 0, 'NORTH']],
-          run: nil
-        )
-      end
-
-      it 'warns on stderr with the file and line of each one, skipping blank lines' do
-        expect { run_cli('--file', 'commands.txt') }.to output(warnings).to_stderr
-      end
-
-      it 'still runs the commands that can run', :aggregate_failures do
+      it 'reads the file and executes each non-blank line', :aggregate_failures do
         expect { run_cli('--file', 'commands.txt') }.to output.to_stderr
-        expect(dispatcher).to have_received(:run).once.with(commands: [[:place, 0, 0, 'NORTH']])
+        expect(dispatcher).to have_received(:read_commands_from_file).with(file_path: 'commands.txt')
+        expect(executed).to eq([[:move], [:report]])
+      end
+
+      it 'warns on stderr with the file and line of each command that was not run' do
+        expect { run_cli('--file', 'commands.txt') }.to output("commands.txt:3: not yet\n").to_stderr
       end
     end
 
@@ -86,51 +67,21 @@ RSpec.describe ToyRobot::CLI do
 
     context 'when run without arguments (REPL mode)' do
       let(:banner) { "#{described_class::GREETING}\n" }
-      let(:commands_run) { [] }
-
-      before do
-        allow(dispatcher).to receive(:run) { |commands:| commands_run.concat(commands) }
-      end
 
       {
-        'runs each command until EXIT' => ["MOVE\nEXIT\n", '> > ', [[:move]]],
-        'stops at exit typed in lowercase' => ["exit\nMOVE\n", '> ', []],
-        'ends the prompt line when input ends' => ["MOVE\n", "> > \n", [[:move]]],
-        'reports an invalid command and carries on' => [
-          "JUMP\nMOVE\nEXIT\n", "> Invalid command: JUMP\n> > ", [[:move]]
-        ],
-        'explains a PLACE off the table and leaves the robot where it is' => [
-          "PLACE 5,0,NORTH\nEXIT\n", "> (5, 0) is off the table, which runs from (0, 0) to (4, 4)\n> ", []
+        'runs each command until EXIT' => ["MOVE\nEXIT\n", {}, '> > ', [[:move]]],
+        'stops at exit typed in lowercase' => ["exit\nMOVE\n", {}, '> ', []],
+        'ends the prompt line when input ends' => ["MOVE\n", {}, "> > \n", [[:move]]],
+        'prints why a command was not run and carries on' => [
+          "JUMP\nMOVE\nEXIT\n", { [:invalid, 'JUMP'] => 'Invalid command: JUMP' },
+          "> Invalid command: JUMP\n> > ", [[:invalid, 'JUMP'], [:move]]
         ]
-      }.each do |behaviour, (input, transcript, commands)|
+      }.each do |behaviour, (input, row_problems, transcript, commands)|
         it behaviour do
+          problems.merge!(row_problems)
           run_cli(input:)
-          expect([out.string, commands_run]).to eq([banner + transcript, commands])
+          expect([out.string, executed]).to eq([banner + transcript, commands])
         end
-      end
-
-      it 'explains why commands are ignored before the robot is placed' do
-        allow(runner).to receive(:robot_in_place?).and_return(false)
-        hint = "The robot is not on the table yet. Start with PLACE X,Y,F, e.g. PLACE 0,0,NORTH\n"
-
-        run_cli(input: "MOVE\nREPORT\nEXIT\n")
-        expect([out.string, commands_run]).to eq(["#{banner}> #{hint}> #{hint}> ", []])
-      end
-
-      it 'explains a PLACE off the table before the robot is placed' do
-        allow(runner).to receive(:robot_in_place?).and_return(false)
-
-        run_cli(input: "PLACE 0,9,EAST\nEXIT\n")
-        expect([out.string, commands_run]).to eq(
-          ["#{banner}> (0, 9) is off the table, which runs from (0, 0) to (4, 4)\n> ", []]
-        )
-      end
-
-      it 'runs PLACE when the robot is not on the table yet' do
-        allow(runner).to receive(:robot_in_place?).and_return(false)
-
-        run_cli(input: "PLACE 0,0,NORTH\nEXIT\n")
-        expect([out.string, commands_run]).to eq(["#{banner}> > ", [[:place, 0, 0, 'NORTH']]])
       end
 
       it 'quits on a fresh line when interrupted with Ctrl-C' do
