@@ -3,76 +3,47 @@
 require 'spec_helper'
 
 RSpec.describe ToyRobot::Robot do
-  subject(:robot) { described_class.new(east: 0, north: 0, facing:) }
+  {
+    'NORTH' => { next_position: { east: 2, north: 3 }, left: 'WEST', right: 'EAST' },
+    'EAST' => { next_position: { east: 3, north: 2 }, left: 'NORTH', right: 'SOUTH' },
+    'SOUTH' => { next_position: { east: 2, north: 1 }, left: 'EAST', right: 'WEST' },
+    'WEST' => { next_position: { east: 1, north: 2 }, left: 'SOUTH', right: 'NORTH' }
+  }.each do |facing, expected|
+    context "when at (2, 2) facing #{facing}" do
+      subject(:robot) { described_class.new(east: 2, north: 2, facing:) }
 
-  describe 'robot behavior with different directions and coordinates' do
-    [
-      { initial_coords: { east: 0, north: 0 }, facing: 'NORTH', move_result: { east: 0, north: 1 }, left: 'WEST',
-        right: 'EAST' },
-      { initial_coords: { east: 2, north: 2 }, facing: 'EAST', move_result: { east: 3, north: 2 }, left: 'NORTH',
-        right: 'SOUTH' },
-      { initial_coords: { east: 4, north: 4 }, facing: 'SOUTH', move_result: { east: 4, north: 3 }, left: 'EAST',
-        right: 'WEST' },
-      { initial_coords: { east: 3, north: 1 }, facing: 'WEST', move_result: { east: 2, north: 1 }, left: 'SOUTH',
-        right: 'NORTH' }
-    ].each do |params|
-      context "when starting at #{params[:initial_coords]} facing #{params[:facing]}" do
-        include_examples 'robot movement and turning',
-                         initial_coords: params[:initial_coords],
-                         facing: params[:facing],
-                         move_result: params[:move_result],
-                         left: params[:left],
-                         right: params[:right]
+      it "gives #{expected[:next_position]} as the next position" do
+        expect(robot.next_position).to eq(expected[:next_position])
+      end
+
+      it "moves to #{expected[:next_position]}" do
+        robot.move
+        expect(robot.report).to eq(expected[:next_position].merge(facing:))
+      end
+
+      it "turns left to face #{expected[:left]}" do
+        robot.turn_left
+        expect(robot.facing).to eq(expected[:left])
+      end
+
+      it "turns right to face #{expected[:right]}" do
+        robot.turn_right
+        expect(robot.facing).to eq(expected[:right])
       end
     end
   end
 
-  describe 'with an invalid direction' do
-    it 'returns a freindly message' do
+  describe '#move with an invalid direction' do
+    it 'returns a friendly message' do
       robot = described_class.new(east: 0, north: 0, facing: 'NORTHWEST')
       expect(robot.move).to eq('Invalid direction: NORTHWEST')
     end
   end
 
   describe '#report' do
-    let(:facing) { 'NORTH' }
-
-    it 'gives a hash with the current location and position' do
-      expect(robot.report).to eq({ east: 0, north: 0, facing: 'NORTH' })
-    end
-  end
-
-  describe '#next_position' do
-    context 'when facing NORTH' do
-      let(:facing) { 'NORTH' }
-
-      it 'returns the next position when moving' do
-        expect(robot.next_position).to eq({ east: 0, north: 1 })
-      end
-    end
-
-    context 'when facing EAST' do
-      let(:facing) { 'EAST' }
-
-      it 'returns the next position when moving' do
-        expect(robot.next_position).to eq({ east: 1, north: 0 })
-      end
-    end
-
-    context 'when facing SOUTH' do
-      let(:facing) { 'SOUTH' }
-
-      it 'returns the next position when moving' do
-        expect(robot.next_position).to eq({ east: 0, north: -1 })
-      end
-    end
-
-    context 'when facing WEST' do
-      let(:facing) { 'WEST' }
-
-      it 'returns the next position when moving' do
-        expect(robot.next_position).to eq({ east: -1, north: 0 })
-      end
+    it 'gives a hash with the current location and facing direction' do
+      robot = described_class.new(east: 1, north: 3, facing: 'SOUTH')
+      expect(robot.report).to eq({ east: 1, north: 3, facing: 'SOUTH' })
     end
   end
 
@@ -92,20 +63,9 @@ RSpec.describe ToyRobot::Robot do
   describe '#orientation' do
     subject(:robot) { described_class.new }
 
-    before do
+    it 'sets the position and facing direction' do
       robot.orientation(east: 1, north: 0, facing: 'EAST')
-    end
-
-    it 'updates the east position' do
-      expect(robot.east).to eq(1)
-    end
-
-    it 'updates the north position' do
-      expect(robot.north).to eq(0)
-    end
-
-    it 'updates the facing direction' do
-      expect(robot.facing).to eq('EAST')
+      expect(robot.report).to eq({ east: 1, north: 0, facing: 'EAST' })
     end
   end
 end

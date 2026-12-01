@@ -7,57 +7,70 @@ require_relative '../toy_robot'
 module ToyRobot
   # CLI for the Toy Robot Simulator
   class CLI
-    def self.run
-      options = parse_options
+    BANNER = 'Usage: toy_robot_simulator [options]'
+
+    def self.run(argv: ARGV, input: $stdin, output: $stdout)
+      args = argv.dup
+      options = parse_options(args, output)
+      abort "Unexpected argument(s): #{args.join(' ')}. Did you mean --file?" unless args.empty?
+
       dispatcher = ToyRobot::Dispatcher.new
 
-      if options[:file]
-        run_file_mode(options[:file], dispatcher)
+      if (file = options[:file])
+        run_file_mode(file, dispatcher)
       else
-        run_repl_mode(dispatcher)
+        run_repl_mode(dispatcher, input, output)
       end
     end
 
-    # rubocop:disable Metrics/MethodLength
-    def self.parse_options
+    def self.parse_options(args, output)
       options = {}
-      OptionParser.new do |opts|
-        opts.banner = 'Usage: toy_robot_simulator [options]'
+      option_parser(output).parse!(args, into: options)
+      options
+    rescue OptionParser::ParseError => e
+      abort "#{e.message}\n#{BANNER}"
+    end
 
-        opts.on('-f', '--file FILE', 'Run commands from a file') do |file|
-          options[:file] = file
-        end
-
+    def self.option_parser(output)
+      OptionParser.new(BANNER) do |opts|
+        opts.on('-f', '--file FILE', 'Run commands from a file')
         opts.on('-h', '--help', 'Prints this help') do
-          puts opts
+          output.puts opts
           exit
         end
-      end.parse!
-      options
+      end
     end
-    # rubocop:enable Metrics/MethodLength
 
     def self.run_file_mode(file_path, dispatcher)
       commands = dispatcher.read_commands_from_file(file_path: file_path)
       dispatcher.run(commands: commands)
+    rescue SystemCallError => e
+      abort "Cannot read command file '#{file_path}': #{e.class.new.message}"
     end
 
-    # rubocop:disable Metrics/MethodLength
-    def self.run_repl_mode(dispatcher)
-      puts "ToyRobot REPL started. Type commands or 'EXIT' to quit."
-      loop do
-        print '> '
-        input = gets.chomp
-        break if input.upcase == 'EXIT'
-
-        command = dispatcher.parser.parse(command: input)
+    def self.run_repl_mode(dispatcher, input, output)
+      output.puts "ToyRobot REPL started. Type commands or 'EXIT' to quit."
+      while (entry = read_entry(input, output))
+        command = dispatcher.parser.parse(command: entry)
         if command.first == :invalid
-          puts "Invalid command: #{command.last}"
+          output.puts "Invalid command: #{command.last}"
         else
           dispatcher.run(commands: [command])
         end
       end
     end
-    # rubocop:enable Metrics/MethodLength
+
+    # Prompts for and reads one line. Returns nil at end of input or on EXIT.
+    def self.read_entry(input, output)
+      output.print '> '
+      line = input.gets
+      if line.nil?
+        output.puts # end the prompt line on Ctrl-D
+        return
+      end
+
+      entry = line.chomp
+      entry unless entry.upcase == 'EXIT'
+    end
   end
 end

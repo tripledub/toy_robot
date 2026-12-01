@@ -1,75 +1,82 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
-require 'optparse'
-require_relative '../../toy_robot/cli'
 
 RSpec.describe ToyRobot::CLI do
   describe '.run' do
-    let(:dispatcher) { instance_double(ToyRobot::Dispatcher) }
+    let(:dispatcher) { instance_double(ToyRobot::Dispatcher, parser: ToyRobot::Command) }
+    let(:out) { StringIO.new }
 
     before do
       allow(ToyRobot::Dispatcher).to receive(:new).and_return(dispatcher)
     end
 
+    def run_cli(*argv, input: '')
+      described_class.run(argv:, input: StringIO.new(input), output: out)
+    end
+
+    def exit_with(status)
+      raise_error(an_object_having_attributes(class: SystemExit, status:))
+    end
+
     context 'when run with --file option' do
-      let(:commands) { [[:place, [0, 0, 'NORTH']], [:move, []]] }
-
       before do
-        allow(dispatcher).to receive(:read_commands_from_file).and_return(commands)
-        allow(dispatcher).to receive(:run)
-        stub_const('ARGV', ['--file', 'commands.txt'])
+        allow(dispatcher).to receive_messages(read_commands_from_file: [[:move]], run: nil)
+        run_cli('--file', 'commands.txt')
       end
 
-      it 'reads commands from file and runs them' do
-        expect(dispatcher).to receive(:read_commands_from_file).with(file_path: 'commands.txt')
-        described_class.run
+      it 'reads commands from the file' do
+        expect(dispatcher).to have_received(:read_commands_from_file).with(file_path: 'commands.txt')
       end
 
-      it 'runs commands from the file' do
-        expect(dispatcher).to receive(:run).with(commands: commands)
-        described_class.run
+      it 'runs the commands from the file' do
+        expect(dispatcher).to have_received(:run).with(commands: [[:move]])
       end
     end
 
-    context 'when run with --help' do
-      before do
-        stub_const('ARGV', ['--help'])
-      end
+    it 'aborts with a readable error when the command file cannot be read' do
+      allow(dispatcher).to receive(:read_commands_from_file).and_raise(Errno::ENOENT)
 
-      it 'prints help and exits' do
-        expect { described_class.run }.to output(/Usage: toy_robot_simulator/).to_stdout.and raise_error(SystemExit)
+      expect { run_cli('--file', 'nope.txt') }
+        .to output(/\ACannot read command file 'nope.txt': No such file or directory\n\z/).to_stderr
+        .and exit_with(1)
+    end
+
+    {
+      %w[--verbose] => /\Ainvalid option: --verbose\nUsage: toy_robot_simulator/,
+      %w[--file] => /\Amissing argument: --file\nUsage: toy_robot_simulator/,
+      %w[commands.txt] => /\AUnexpected argument\(s\): commands.txt. Did you mean --file\?/
+    }.each do |argv, message|
+      it "aborts with a usage error for #{argv.join(' ')}" do
+        expect { run_cli(*argv) }.to output(message).to_stderr.and exit_with(1)
       end
+    end
+
+    it 'prints help and exits successfully for --help', :aggregate_failures do
+      expect { run_cli('--help') }.to exit_with(0)
+      expect(out.string).to start_with('Usage: toy_robot_simulator')
     end
 
     context 'when run without arguments (REPL mode)' do
+      banner = "ToyRobot REPL started. Type commands or 'EXIT' to quit.\n"
+      let(:commands_run) { [] }
+
       before do
-        stub_const('ARGV', [])
-        allow(dispatcher).to receive_message_chain(:parser, :parse).and_return([:move, []])
-        allow(dispatcher).to receive(:run)
+        allow(dispatcher).to receive(:run) { |commands:| commands_run.concat(commands) }
       end
 
-      #TODO refactor brittle test here
-      it 'starts the REPL and accepts commands' do
-        allow_any_instance_of(Object).to receive(:gets).and_return("MOVE\n", "EXIT\n")
-
-        expect(dispatcher).to receive(:run).with(commands: [[:move, []]])
-        expect { described_class.run }.to output(/ToyRobot REPL started/).to_stdout
-      end
-    end
-
-    #TODO refactor brittle test here
-    context 'when user enters an invalid command in REPL' do
-      before do
-        stub_const('ARGV', [])
-        allow(dispatcher).to receive_message_chain(:parser, :parse)
-          .and_return([:invalid, 'bad input'], [:move, []])
-        allow(dispatcher).to receive(:run)
-      end
-
-      it 'prints an error for invalid command and continues' do
-        allow_any_instance_of(Object).to receive(:gets).and_return("INVALID\n", "MOVE\n", "EXIT\n")
-
-        expect { described_class.run }
-          .to output(/Invalid command: bad input/).to_stdout
+      {
+        'runs each command until EXIT' => ["MOVE\nEXIT\n", "#{banner}> > ", [[:move]]],
+        'stops at exit typed in lowercase' => ["exit\nMOVE\n", "#{banner}> ", []],
+        'ends the prompt line when input ends' => ["MOVE\n", "#{banner}> > \n", [[:move]]],
+        'reports an invalid command and carries on' => [
+          "JUMP\nMOVE\nEXIT\n", "#{banner}> Invalid command: JUMP\n> > ", [[:move]]
+        ]
+      }.each do |behaviour, (input, transcript, commands)|
+        it behaviour do
+          run_cli(input:)
+          expect([out.string, commands_run]).to eq([transcript, commands])
+        end
       end
     end
   end

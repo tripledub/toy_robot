@@ -16,31 +16,15 @@ RSpec.describe ToyRobot::Tabletop do
   end
 
   describe '#valid_position?' do
-    let(:valid_positions) do
-      [
-        { east: 0, north: 0 },
-        { east: 4, north: 4 }
-      ]
-    end
-
-    let(:invalid_positions) do
-      [
-        { east: -1, north: 0 },
-        { east: 5, north: 0 },
-        { east: 0, north: -1 },
-        { east: 0, north: 5 }
-      ]
-    end
-
-    it 'returns true if the position is valid' do
-      valid_positions.each do |position|
-        expect(tabletop.valid_position?(east: position[:east], north: position[:north])).to be(true)
+    [{ east: 0, north: 0 }, { east: 4, north: 4 }].each do |position|
+      it "accepts #{position}" do
+        expect(tabletop.valid_position?(**position)).to be(true)
       end
     end
 
-    it 'returns false if the position is invalid' do
-      invalid_positions.each do |position|
-        expect(tabletop.valid_position?(east: position[:east], north: position[:north])).to be(false)
+    [{ east: -1, north: 0 }, { east: 5, north: 0 }, { east: 0, north: -1 }, { east: 0, north: 5 }].each do |position|
+      it "rejects #{position}" do
+        expect(tabletop.valid_position?(**position)).to be(false)
       end
     end
   end
