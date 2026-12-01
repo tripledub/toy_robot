@@ -5,3 +5,6 @@ AllCops:
 
 Style/FrozenStringLiteralComment:
   EnforcedStyle: always
+
+Naming/RescuedExceptionsVariableName:
+  PreferredName: error

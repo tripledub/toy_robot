@@ -12,10 +12,7 @@ module ToyRobot
     GREETING = "ToyRobot REPL started. Type commands or 'EXIT' to quit."
 
     def self.run(argv: ARGV, input: $stdin, output: $stdout)
-      args = argv.dup
-      options = parse_options(args, output)
-      abort "Unexpected argument(s): #{args.join(' ')}. Did you mean --file?" unless args.empty?
-
+      options = parse_options(argv, output)
       dispatcher = ToyRobot::Dispatcher.new
 
       if (file = options[:file])
@@ -25,12 +22,13 @@ module ToyRobot
       end
     end
 
-    def self.parse_options(args, output)
+    def self.parse_options(argv, output)
       options = {}
-      option_parser(output).parse!(args, into: options)
+      stray = option_parser(output).parse(argv, into: options)
+      abort "Unexpected argument(s): #{stray.join(' ')}. Did you mean --file?" unless stray.empty?
       options
-    rescue OptionParser::ParseError => e
-      abort "#{e.message}\n#{BANNER}"
+    rescue OptionParser::ParseError => error
+      abort "#{error.message}\n#{BANNER}"
     end
 
     def self.option_parser(output)
@@ -46,26 +44,27 @@ module ToyRobot
     def self.run_file_mode(file_path, dispatcher)
       commands = dispatcher.read_commands_from_file(file_path: file_path)
       commands.each.with_index(1) do |command, line|
-        next if blank?(command)
-
-        problem = dispatcher.execute(command)
+        problem = run_command(dispatcher, command)
         warn "#{file_path}:#{line}: #{problem}" if problem
       end
-    rescue SystemCallError => e
-      abort "Cannot read command file '#{file_path}': #{e.class.new.message}"
+    rescue SystemCallError => error
+      abort "Cannot read command file '#{file_path}': #{error.class.new.message}"
     end
 
     def self.run_repl_mode(dispatcher, input, output)
       output.puts GREETING
       while (entry = read_entry(input, output))
-        command = dispatcher.parser.parse(command: entry)
-        next if blank?(command)
-
-        problem = dispatcher.execute(command)
+        problem = run_command(dispatcher, dispatcher.parser.parse(command: entry))
         output.puts problem if problem
       end
     rescue Interrupt
       output.puts # leave the terminal on a fresh line after Ctrl-C
+    end
+
+    # Runs one parsed command, skipping blank lines.
+    # Returns why it could not run, or nil if it ran (or was blank).
+    def self.run_command(dispatcher, command)
+      dispatcher.execute(command) unless blank?(command)
     end
 
     def self.blank?(command)
@@ -75,7 +74,7 @@ module ToyRobot
     # Prompts for and reads one line. Returns nil at end of input or on EXIT.
     def self.read_entry(input, output)
       line = read_line(input, output)
-      if line.nil?
+      unless line
         output.puts # end the prompt line on Ctrl-D
         return
       end

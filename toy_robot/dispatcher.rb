@@ -52,14 +52,11 @@ module ToyRobot
     #   dispatcher.execute([:invalid, 'JUMP'])
     #   # => "Invalid command: JUMP"
     def execute(command)
-      action, *args = command
-      case action
-      when :invalid
-        "Invalid command: #{args.first}"
-      when :place
-        runner.place(east: args[0], north: args[1], facing: args[2])
-      else
-        runner.public_send(action, *args) if runner.respond_to?(action)
+      case command
+      in [:invalid, text] then "Invalid command: #{text}"
+      in [:place, east, north, facing] then runner.place(east:, north:, facing:)
+      in [:move | :turn_left | :turn_right | :report => action] then runner.public_send(action)
+      else nil # the parser produces nothing else
       end
     end
   end

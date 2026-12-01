@@ -86,7 +86,7 @@ module ToyRobot
     #   robot.turn_left
     #   # => nil
     def turn_left
-      turn(direction: :left)
+      turn(by: -1)
     end
 
     # Turns the robot 90 degrees to the right.
@@ -96,7 +96,7 @@ module ToyRobot
     #   robot.turn_right
     #   # => nil
     def turn_right
-      turn(direction: :right)
+      turn(by: 1)
     end
 
     # Reports the robot's current position and direction.
@@ -111,16 +111,16 @@ module ToyRobot
 
     private
 
-    # Turns the robot 90 degrees in the specified direction.
+    # Turns the robot by a number of quarter turns: positive is clockwise (right),
+    # negative is anticlockwise (left). The modulo wraps around the compass.
     #
-    # @param direction [Symbol] The direction to turn the robot (:left or :right).
-    # @return [void]
+    # @param by [Integer] Quarter turns to make, e.g. 1 for right, -1 for left.
+    # @return [String] The new facing direction.
     # @example
-    #   robot.turn(direction: :left)
-    #   # => nil
-    def turn(direction:)
-      step = direction == :left ? -1 : 1
-      @facing = COMPASS.rotate(step)[COMPASS.index(@facing)]
+    #   robot.turn(by: -1) # from NORTH
+    #   # => "WEST"
+    def turn(by:)
+      @facing = COMPASS[(COMPASS.index(facing) + by) % COMPASS.size]
     end
   end
 end
