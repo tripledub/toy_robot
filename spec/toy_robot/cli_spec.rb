@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe ToyRobot::CLI do
   describe '.run' do
-    let(:runner) { instance_double(ToyRobot::Runner, robot_in_place?: true) }
+    let(:runner) { instance_double(ToyRobot::Runner, robot_in_place?: true, tabletop: ToyRobot::Tabletop.new) }
     let(:dispatcher) { instance_double(ToyRobot::Dispatcher, parser: ToyRobot::Command, runner:) }
     let(:out) { StringIO.new }
 
@@ -72,6 +72,9 @@ RSpec.describe ToyRobot::CLI do
         'ends the prompt line when input ends' => ["MOVE\n", "> > \n", [[:move]]],
         'reports an invalid command and carries on' => [
           "JUMP\nMOVE\nEXIT\n", "> Invalid command: JUMP\n> > ", [[:move]]
+        ],
+        'explains a PLACE off the table and leaves the robot where it is' => [
+          "PLACE 5,0,NORTH\nEXIT\n", "> (5, 0) is off the table, which runs from (0, 0) to (4, 4)\n> ", []
         ]
       }.each do |behaviour, (input, transcript, commands)|
         it behaviour do
@@ -86,6 +89,15 @@ RSpec.describe ToyRobot::CLI do
 
         run_cli(input: "MOVE\nREPORT\nEXIT\n")
         expect([out.string, commands_run]).to eq(["#{banner}> #{hint}> #{hint}> ", []])
+      end
+
+      it 'explains a PLACE off the table before the robot is placed' do
+        allow(runner).to receive(:robot_in_place?).and_return(false)
+
+        run_cli(input: "PLACE 0,9,EAST\nEXIT\n")
+        expect([out.string, commands_run]).to eq(
+          ["#{banner}> (0, 9) is off the table, which runs from (0, 0) to (4, 4)\n> ", []]
+        )
       end
 
       it 'runs PLACE when the robot is not on the table yet' do

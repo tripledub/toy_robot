@@ -60,14 +60,27 @@ module ToyRobot
       output.puts # leave the terminal on a fresh line after Ctrl-C
     end
 
-    # Runs one parsed command. Returns a message for the user if it could not run.
+    # Runs one parsed command unless there is a problem with it.
+    # Returns a message for the user if it could not run, otherwise nil.
     def self.execute(dispatcher, command)
-      action, *args = command
-      return "Invalid command: #{args.first}" if action == :invalid
-      return NOT_PLACED_HINT unless action == :place || dispatcher.runner.robot_in_place?
+      problem = problem_with(dispatcher.runner, command)
+      dispatcher.run(commands: [command]) unless problem
+      problem
+    end
 
-      dispatcher.run(commands: [command])
-      nil
+    def self.problem_with(runner, command)
+      action, *args = command
+      case action
+      when :invalid then "Invalid command: #{args.first}"
+      when :place then off_table_message(runner.tabletop, *args)
+      else NOT_PLACED_HINT unless runner.robot_in_place?
+      end
+    end
+
+    def self.off_table_message(tabletop, east, north, _facing)
+      return if tabletop.valid_position?(east:, north:)
+
+      "(#{east}, #{north}) is off the table, which runs from (0, 0) to (#{tabletop.width - 1}, #{tabletop.height - 1})"
     end
 
     # Prompts for and reads one line. Returns nil at end of input or on EXIT.
