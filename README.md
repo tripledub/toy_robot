@@ -135,7 +135,7 @@ $ bundle exec rubocop
 
 ### Scope and history
 
-I built the core simulator in December 2024 (the commits up to `873cb46`): placement, movement, turning, reporting, the boundary rules, file input and a basic REPL, test-driven throughout. There was little left to improve in the core, so my later work (November–December 2026) went into the command-line experience: readable errors for bad options and files, explanations for ignored commands, file-mode warnings on stderr, up-arrow history and clean Ctrl-C/Ctrl-D handling. That work also tidied the tests and fixed a few code-quality issues. The git history shows the two phases separately.
+I built the core simulator in December 2024 (the commits up to `873cb46`): placement, movement, turning, reporting, the boundary rules, file input and a basic REPL, with tests written alongside each feature. There was little left to improve in the core, so my later work (November–December 2026) went into the command-line experience: readable errors for bad options and files, explanations for ignored commands, file-mode warnings on stderr, up-arrow history and clean Ctrl-C/Ctrl-D handling. That work also tidied the tests and fixed a few code-quality issues. The git history shows the two phases separately.
 
 ### Design
 
