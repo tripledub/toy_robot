@@ -85,6 +85,15 @@ RSpec.describe ToyRobot::CLI do
         end
       end
 
+      it 'reads lines with history through Reline when input is a terminal' do
+        input = StringIO.new
+        allow(input).to receive(:tty?).and_return(true)
+        allow(Reline).to receive(:readline).with('> ', true).and_return('MOVE', 'EXIT')
+
+        described_class.run(argv: [], input:, output: out)
+        expect([out.string, executed]).to eq([banner, [[:move]]])
+      end
+
       it 'quits on a fresh line when interrupted with Ctrl-C' do
         input = StringIO.new
         allow(input).to receive(:gets).and_raise(Interrupt)

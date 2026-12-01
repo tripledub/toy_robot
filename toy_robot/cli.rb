@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'optparse'
+require 'reline'
 
 require_relative '../toy_robot'
 
@@ -73,8 +74,7 @@ module ToyRobot
 
     # Prompts for and reads one line. Returns nil at end of input or on EXIT.
     def self.read_entry(input, output)
-      output.print '> '
-      line = input.gets
+      line = read_line(input, output)
       if line.nil?
         output.puts # end the prompt line on Ctrl-D
         return
@@ -82,6 +82,15 @@ module ToyRobot
 
       entry = line.chomp
       entry unless entry.upcase == 'EXIT'
+    end
+
+    # In a terminal, Reline gives arrow-key editing and history. When input is piped
+    # or redirected, read plainly so no terminal escape codes end up in the output.
+    def self.read_line(input, output)
+      return Reline.readline('> ', true) if input.tty?
+
+      output.print '> '
+      input.gets
     end
   end
 end

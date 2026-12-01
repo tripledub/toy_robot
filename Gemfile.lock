@@ -3,6 +3,7 @@ GEM
   specs:
     ast (2.4.3)
     diff-lcs (1.6.2)
+    io-console (0.9.5)
     json (3.1.0)
     language_server-protocol (3.17.0.6)
     lint_roller (1.1.0)
@@ -15,6 +16,8 @@ GEM
     racc (1.8.1)
     rainbow (3.1.1)
     regexp_parser (2.13.4)
+    reline (0.7.0)
+      io-console (~> 0.5)
     rspec (3.13.2)
       rspec-core (~> 3.13.0)
       rspec-expectations (~> 3.13.0)
@@ -59,6 +62,7 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
+  reline (~> 0.7)
   rspec (~> 3.13)
   rubocop (~> 1.92)
   rubocop-rspec (~> 3.10)
