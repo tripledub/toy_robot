@@ -40,6 +40,13 @@ RSpec.describe ToyRobot::Robot do
     end
   end
 
+  describe '#move with a valid direction but no position' do
+    it 'raises the underlying error instead of calling the direction invalid' do
+      robot = described_class.new(facing: 'NORTH')
+      expect { robot.move }.to raise_error(NoMethodError)
+    end
+  end
+
   describe '#report' do
     it 'gives a hash with the current location and facing direction' do
       robot = described_class.new(east: 1, north: 3, facing: 'SOUTH')
